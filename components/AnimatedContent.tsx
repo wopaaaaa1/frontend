@@ -1,6 +1,6 @@
 "use client";
 
-import { Children, isValidElement, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 type Direction = "vertical" | "horizontal";
@@ -35,6 +35,20 @@ export default function AnimatedContent({
   delay = 0,
 }: AnimatedContentProps) {
   const reduceMotion = useReducedMotion();
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 767px), (pointer: coarse)");
+    const update = () => setCompact(query.matches);
+    update();
+    query.addEventListener?.("change", update);
+    return () => query.removeEventListener?.("change", update);
+  }, []);
+
+  if (compact) {
+    return <div className={className}>{children}</div>;
+  }
+
   const axis = direction === "horizontal" ? { x: distance } : { y: distance };
   const easing: [number, number, number, number] | "easeOut" = ease === "power3.out"
     ? [0.215, 0.61, 0.355, 1] as [number, number, number, number]

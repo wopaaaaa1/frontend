@@ -22,6 +22,15 @@ export default function HomePage() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [typedText, setTypedText] = useState("");
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 767px), (pointer: coarse)");
+    const update = () => setCompact(query.matches);
+    update();
+    query.addEventListener?.("change", update);
+    return () => query.removeEventListener?.("change", update);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -38,7 +47,7 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    if (reduceMotion) {
+    if (reduceMotion || compact) {
       const timeoutId = window.setTimeout(() => {
         setTypedText(TYPEWRITER_TEXT);
       }, 0);
@@ -86,7 +95,7 @@ export default function HomePage() {
     return () => {
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
     };
-  }, [reduceMotion]);
+  }, [reduceMotion, compact]);
 
   const products = catalogue?.products ?? [];
   const categories = useMemo(() => {

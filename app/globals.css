@@ -187,6 +187,24 @@
     @apply scale-100;
   }
 
+  @media (max-width: 767px), (pointer: coarse) {
+    body {
+      background-attachment: scroll;
+    }
+
+    .lift {
+      transition: border-color 300ms ease;
+    }
+
+    .lift:hover {
+      transform: none;
+    }
+
+    [class*="backdrop-blur"] {
+      backdrop-filter: none;
+    }
+  }
+
   *,
   *::before,
   *::after {

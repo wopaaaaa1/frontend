@@ -880,6 +880,8 @@ const CircularCarousel = ({
             alt=""
             draggable={false}
             decoding="async"
+            loading={index < 2 ? 'eager' : 'lazy'}
+            fetchPriority={index === 0 ? 'high' : 'auto'}
             style={photoStyle}
           />
           {gone && (

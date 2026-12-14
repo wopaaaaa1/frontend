@@ -154,7 +154,7 @@ export function ProductCard({
         aria-hidden="true"
       >
         <img
-          src={`/products/${product.slug}.png`}
+          src={`/products/${product.slug}.webp`}
           alt=""
           className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover/card:scale-[1.04]"
         />

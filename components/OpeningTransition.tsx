@@ -15,7 +15,10 @@ export function OpeningTransition() {
     const reduced =
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) return false;
+    const compact =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
+    if (reduced || compact) return false;
     try {
       return window.sessionStorage.getItem(CONFIG.SESSION_KEYS.OPENING_SEEN) !== "1";
     } catch {
@@ -27,6 +30,9 @@ export function OpeningTransition() {
     const reduced =
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const compact =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
 
     let alreadySeen = false;
     try {
@@ -36,7 +42,7 @@ export function OpeningTransition() {
       alreadySeen = false;
     }
 
-    if (alreadySeen || reduced) {
+    if (alreadySeen || reduced || compact) {
       try {
         window.sessionStorage.setItem(
           CONFIG.SESSION_KEYS.OPENING_SEEN,
