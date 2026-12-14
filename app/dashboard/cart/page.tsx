@@ -17,6 +17,14 @@ import { describeCartItem } from "@/lib/cart-store";
 import { formatMoney } from "@/lib/format";
 import { useAuthGuard } from "@/hooks/useAuthGuard";
 import { useCart } from "@/hooks/useCart";
+import { useAccount } from "@/hooks/useAccount";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  PAYMENT_PROVIDERS,
+  placeOrder,
+  type PaymentProviderId,
+} from "@/lib/checkout";
+import type { Customer } from "@/lib/types";
 
 export default function CartPage() {
   const router = useRouter();
@@ -27,15 +35,101 @@ export default function CartPage() {
     items,
     count,
     subtotalCents,
+    source,
     update,
     remove,
     clear,
   } = useCart();
+  const { user } = useAuth();
+  const account = useAccount();
   const [pendingIds, setPendingIds] = useState<Set<number>>(new Set());
   const [actionError, setActionError] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [placing, setPlacing] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [provider, setProvider] =
+    useState<PaymentProviderId>("card");
+  const [shippingAddressId, setShippingAddressId] = useState<number | null>(
+    null
+  );
   const totals = calculateTotals(subtotalCents);
   const currency = items[0]?.variant.currency || "USD";
+
+  const defaultShipping =
+    account.addresses.find((address) => Boolean(address.is_default_shipping)) ??
+    account.addresses[0] ??
+    null;
+  const defaultBilling =
+    account.addresses.find((address) => Boolean(address.is_default_billing)) ??
+    defaultShipping;
+  const shippingAddress =
+    account.addresses.find((address) => address.id === shippingAddressId) ??
+    defaultShipping;
+
+  const handleContinueCheckout = () => {
+    setCheckoutError(null);
+    if (!account.loaded) return;
+    if (!account.customer && source === "live") {
+      router.push(`${CONFIG.ROUTES.DASHBOARD}?tab=profile`);
+      return;
+    }
+    if (account.addresses.length === 0 && source === "live") {
+      router.push(`${CONFIG.ROUTES.DASHBOARD}?tab=profile`);
+      return;
+    }
+    setCheckoutOpen(true);
+  };
+
+  const handlePlaceOrder = async () => {
+    if (!user) {
+      setCheckoutError("Please sign in before placing an order.");
+      return;
+    }
+    if (!account.customer && source === "live") {
+      setCheckoutError("Create your customer profile before checkout.");
+      return;
+    }
+    if (source === "live" && !shippingAddress) {
+      setCheckoutError("Add a shipping address before checkout.");
+      return;
+    }
+
+    setPlacing(true);
+    setCheckoutError(null);
+    try {
+      const customer: Customer =
+        account.customer ??
+        ({
+          id: 0,
+          user_id: user.id,
+          first_name: user.username,
+          last_name: "",
+          email: "",
+        } satisfies Customer);
+
+      await placeOrder({
+        userId: user.id,
+        customer,
+        items,
+        shippingAddress,
+        billingAddress: defaultBilling,
+        provider,
+        demo: source === "demo",
+      });
+      await clear();
+      router.push(`${CONFIG.ROUTES.DASHBOARD}?tab=orders`);
+    } catch (caught) {
+      setCheckoutError(
+        caught instanceof Error
+          ? caught.message
+          : "We could not place your order. Please try again."
+      );
+    } finally {
+      setPlacing(false);
+    }
+  };
+
 
   const runItemAction = async (
     itemId: number,
@@ -293,13 +387,94 @@ export default function CartPage() {
               </div>
             </dl>
 
-            <button
-              type="button"
-              onClick={() => router.push(`${CONFIG.ROUTES.DASHBOARD}?tab=profile`)}
-              className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-full bg-terracotta text-sm font-medium text-sand transition-colors hover:bg-terracotta-deep"
-            >
-              Continue to checkout
-            </button>
+            {!checkoutOpen ? (
+              <button
+                type="button"
+                onClick={handleContinueCheckout}
+                disabled={!account.loaded}
+                className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-full bg-terracotta text-sm font-medium text-sand transition-colors hover:bg-terracotta-deep disabled:cursor-wait disabled:opacity-60"
+              >
+                Continue to checkout
+              </button>
+            ) : (
+              <div className="mt-5 space-y-4 border-t border-sand-border pt-5">
+                {account.addresses.length > 0 && (
+                  <label className="block">
+                    <span className="mb-1.5 block text-[0.65rem] uppercase tracking-[0.16em] text-espresso-muted">
+                      Shipping address
+                    </span>
+                    <select
+                      value={shippingAddress?.id ?? ""}
+                      onChange={(event) =>
+                        setShippingAddressId(Number(event.target.value))
+                      }
+                      className="h-11 w-full rounded-lg border border-sand-border bg-sand px-3 text-sm text-espresso outline-none focus:border-terracotta"
+                    >
+                      {account.addresses.map((address) => (
+                        <option key={address.id} value={address.id}>
+                          {address.label || address.recipient_name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+
+                <fieldset>
+                  <legend className="mb-1.5 text-[0.65rem] uppercase tracking-[0.16em] text-espresso-muted">
+                    Payment
+                  </legend>
+                  <div className="space-y-2">
+                    {PAYMENT_PROVIDERS.map((option) => (
+                      <label
+                        key={option.id}
+                        className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-sand-border px-3 py-2.5"
+                      >
+                        <input
+                          type="radio"
+                          name="payment-provider"
+                          value={option.id}
+                          checked={provider === option.id}
+                          onChange={() => setProvider(option.id)}
+                          className="mt-0.5 accent-[#cd7748]"
+                        />
+                        <span>
+                          <span className="block text-xs font-medium text-espresso">
+                            {option.label}
+                          </span>
+                          <span className="mt-0.5 block text-[0.65rem] leading-relaxed text-espresso-muted">
+                            {option.description}
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+
+                {checkoutError && (
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                  >
+                    {checkoutError}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => void handlePlaceOrder()}
+                  disabled={placing}
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-terracotta text-sm font-medium text-sand transition-colors hover:bg-terracotta-deep disabled:opacity-60"
+                >
+                  {placing && (
+                    <LoaderCircle
+                      className="size-4 animate-spin-slow"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {placing ? "Placing order…" : "Place order"}
+                </button>
+              </div>
+            )}
             <p className="mt-3 text-center text-[0.68rem] leading-relaxed text-espresso-muted">
               Add or confirm a delivery address before placing your order.
             </p>
