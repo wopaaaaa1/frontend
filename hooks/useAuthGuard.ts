@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { isAuthenticated } from "@/lib/auth";
-import {CONFIG} from "@/lib/config"
+import { useAuth } from "@/hooks/useAuth";
+import { CONFIG } from "@/lib/config";
 
 interface AuthGuardOptions {
   requireAuth?: boolean;
@@ -11,19 +11,17 @@ interface AuthGuardOptions {
 
 export function useAuthGuard({ requireAuth = true }: AuthGuardOptions = {}) {
   const router = useRouter();
-  const [isChecking, setIsChecking] = useState(true);
+  const { isAuthenticated, isLoading } = useAuth();
 
   useEffect(() => {
-    const userIsAuth = isAuthenticated();
+    if (isLoading) return;
 
-    if (requireAuth && !userIsAuth) {
+    if (requireAuth && !isAuthenticated) {
       router.replace(CONFIG.ROUTES.LOGIN);
-    } else if (!requireAuth && userIsAuth) {
+    } else if (!requireAuth && isAuthenticated) {
       router.replace(CONFIG.ROUTES.DASHBOARD);
-    } else {
-      setIsChecking(false);
     }
-  }, [requireAuth, router]);
+  }, [isAuthenticated, isLoading, requireAuth, router]);
 
-  return { isChecking };
+  return { isChecking: isLoading };
 }

@@ -46,9 +46,15 @@ export function OpeningTransition() {
       // Non-fatal.
     }
 
-    setVisible(true);
-    const timer = window.setTimeout(() => setVisible(false), VEIL_DURATION_MS);
-    return () => window.clearTimeout(timer);
+    const revealTimer = window.setTimeout(() => setVisible(true), 0);
+    const hideTimer = window.setTimeout(
+      () => setVisible(false),
+      VEIL_DURATION_MS,
+    );
+    return () => {
+      window.clearTimeout(revealTimer);
+      window.clearTimeout(hideTimer);
+    };
   }, []);
 
   if (!visible) return null;
