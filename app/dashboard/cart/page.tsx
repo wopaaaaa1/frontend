@@ -5,8 +5,14 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   ArrowLeft,
+  Check,
+  ChevronRight,
+  CreditCard,
   LoaderCircle,
+  LockKeyhole,
+  MapPin,
   Minus,
+  PackageCheck,
   Plus,
   ShoppingBag,
   Trash2,
@@ -179,18 +185,32 @@ export default function CartPage() {
       <div className="mt-6 flex items-end justify-between gap-4">
         <div>
           <p className="text-[0.65rem] uppercase tracking-[0.24em] text-terracotta">
-            Your selection
+            {checkoutOpen ? "Secure checkout" : "Your selection"}
           </p>
           <h1 className="mt-2 font-heading text-4xl text-espresso sm:text-5xl">
-            Shopping bag
+            {checkoutOpen ? "Complete your order" : "Shopping bag"}
           </h1>
         </div>
-        {items.length > 0 && (
+        {items.length > 0 && !checkoutOpen && (
           <span className="pb-1 text-sm text-espresso-muted">
             {count} {count === 1 ? "item" : "items"}
           </span>
         )}
       </div>
+
+      {checkoutOpen && (
+        <div className="mt-7 flex items-center gap-2" aria-label="Checkout progress">
+          <span className="inline-flex h-8 items-center gap-2 rounded-full bg-espresso px-3 text-xs font-medium text-sand">
+            <Check className="size-3.5" aria-hidden="true" />
+            Bag
+          </span>
+          <ChevronRight className="size-4 text-espresso-muted" aria-hidden="true" />
+          <span className="inline-flex h-8 items-center gap-2 rounded-full border border-terracotta/50 bg-terracotta/10 px-3 text-xs font-medium text-terracotta-deep">
+            <span className="grid size-4 place-items-center rounded-full bg-terracotta text-[0.55rem] text-sand">2</span>
+            Checkout
+          </span>
+        </div>
+      )}
 
       {(error || actionError) && (
         <p
@@ -234,36 +254,183 @@ export default function CartPage() {
         </div>
       ) : (
         <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <section aria-label="Cart items">
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-[0.65rem] uppercase tracking-[0.18em] text-espresso-muted">
-                Items
-              </p>
-              <button
-                type="button"
-                disabled={clearing}
-                onClick={async () => {
-                  setClearing(true);
-                  setActionError(null);
-                  try {
-                    await clear();
-                  } catch (caught) {
-                    setActionError(
-                      caught instanceof Error
-                        ? caught.message
-                        : "We could not clear your bag."
-                    );
-                  } finally {
-                    setClearing(false);
-                  }
-                }}
-                className="text-xs text-espresso-muted underline-offset-4 transition-colors hover:text-destructive hover:underline disabled:opacity-50"
-              >
-                {clearing ? "Clearing…" : "Clear bag"}
-              </button>
-            </div>
+          <section aria-label={checkoutOpen ? "Checkout details" : "Cart items"}>
+            {checkoutOpen ? (
+              <div className="space-y-5">
+                <section className="overflow-hidden rounded-2xl border border-sand-border bg-sand-elevated/40">
+                  <div className="flex items-center justify-between border-b border-sand-border px-5 py-4 sm:px-6">
+                    <div className="flex items-center gap-3">
+                      <span className="grid size-9 place-items-center rounded-full bg-terracotta/15 text-terracotta-deep">
+                        <MapPin className="size-4" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <p className="text-[0.58rem] uppercase tracking-[0.2em] text-terracotta">
+                          Step 1
+                        </p>
+                        <h2 className="mt-0.5 font-heading text-xl text-espresso">Delivery</h2>
+                      </div>
+                    </div>
+                    {account.addresses.length > 0 && (
+                      <Link
+                        href={`${CONFIG.ROUTES.DASHBOARD}?tab=profile`}
+                        className="text-xs text-espresso-muted underline-offset-4 hover:text-espresso hover:underline"
+                      >
+                        Manage
+                      </Link>
+                    )}
+                  </div>
 
-            <ul className="divide-y divide-sand-border rounded-2xl border border-sand-border bg-sand-elevated/30 px-5 sm:px-6">
+                  {account.addresses.length > 0 ? (
+                    <div className="grid gap-2.5 p-5 sm:grid-cols-2 sm:p-6">
+                      {account.addresses.map((address) => {
+                        const selected = (shippingAddress?.id ?? null) === address.id;
+                        return (
+                          <label
+                            key={address.id}
+                            className={
+                              "relative cursor-pointer rounded-xl border p-4 transition-colors " +
+                              (selected
+                                ? "border-terracotta bg-terracotta/8"
+                                : "border-sand-border bg-sand/30 hover:border-clay")
+                            }
+                          >
+                            <input
+                              type="radio"
+                              name="shipping-address"
+                              value={address.id}
+                              checked={selected}
+                              onChange={() => setShippingAddressId(address.id)}
+                              className="sr-only"
+                            />
+                            <span className="flex items-start justify-between gap-3">
+                              <span className="min-w-0">
+                                <span className="block text-sm font-medium text-espresso">
+                                  {address.label || "Address"}
+                                </span>
+                                <span className="mt-1 block text-xs leading-relaxed text-espresso-muted">
+                                  {address.recipient_name}<br />
+                                  {address.line1}{address.line2 ? `, ${address.line2}` : ""}<br />
+                                  {address.city}, {address.postal_code}
+                                </span>
+                              </span>
+                              <span
+                                className={
+                                  "grid size-5 shrink-0 place-items-center rounded-full border " +
+                                  (selected
+                                    ? "border-terracotta bg-terracotta text-sand"
+                                    : "border-sand-border")
+                                }
+                              >
+                                {selected && <Check className="size-3" aria-hidden="true" />}
+                              </span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="p-5 sm:p-6">
+                      <p className="text-sm leading-relaxed text-espresso-muted">
+                        Add a delivery address before placing this order.
+                      </p>
+                      <Link
+                        href={`${CONFIG.ROUTES.DASHBOARD}?tab=profile`}
+                        className="mt-4 inline-flex h-10 items-center rounded-full border border-sand-border px-4 text-xs text-espresso transition-colors hover:border-clay"
+                      >
+                        Add delivery address
+                      </Link>
+                    </div>
+                  )}
+                </section>
+
+                <section className="overflow-hidden rounded-2xl border border-sand-border bg-sand-elevated/40">
+                  <div className="flex items-center gap-3 border-b border-sand-border px-5 py-4 sm:px-6">
+                    <span className="grid size-9 place-items-center rounded-full bg-olive/15 text-olive">
+                      <CreditCard className="size-4" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <p className="text-[0.58rem] uppercase tracking-[0.2em] text-olive">
+                        Step 2
+                      </p>
+                      <h2 className="mt-0.5 font-heading text-xl text-espresso">Payment</h2>
+                    </div>
+                  </div>
+
+                  <fieldset className="grid gap-2.5 p-5 sm:grid-cols-3 sm:p-6">
+                    <legend className="sr-only">Payment method</legend>
+                    {PAYMENT_PROVIDERS.map((option) => {
+                      const selected = provider === option.id;
+                      return (
+                        <label
+                          key={option.id}
+                          className={
+                            "cursor-pointer rounded-xl border p-4 transition-colors " +
+                            (selected
+                              ? "border-terracotta bg-terracotta/8"
+                              : "border-sand-border bg-sand/30 hover:border-clay")
+                          }
+                        >
+                          <input
+                            type="radio"
+                            name="payment-provider"
+                            value={option.id}
+                            checked={selected}
+                            onChange={() => setProvider(option.id)}
+                            className="sr-only"
+                          />
+                          <span className="flex items-start justify-between gap-2">
+                            <span className="text-sm font-medium text-espresso">{option.label}</span>
+                            <span
+                              className={
+                                "grid size-5 shrink-0 place-items-center rounded-full border " +
+                                (selected
+                                  ? "border-terracotta bg-terracotta text-sand"
+                                  : "border-sand-border")
+                              }
+                            >
+                              {selected && <Check className="size-3" aria-hidden="true" />}
+                            </span>
+                          </span>
+                          <span className="mt-2 block text-[0.68rem] leading-relaxed text-espresso-muted">
+                            {option.description}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </fieldset>
+                </section>
+              </div>
+            ) : (
+              <>
+                <div className="mb-3 flex items-center justify-between">
+                  <p className="text-[0.65rem] uppercase tracking-[0.18em] text-espresso-muted">
+                    Items
+                  </p>
+                  <button
+                    type="button"
+                    disabled={clearing}
+                    onClick={async () => {
+                      setClearing(true);
+                      setActionError(null);
+                      try {
+                        await clear();
+                      } catch (caught) {
+                        setActionError(
+                          caught instanceof Error
+                            ? caught.message
+                            : "We could not clear your bag."
+                        );
+                      } finally {
+                        setClearing(false);
+                      }
+                    }}
+                    className="text-xs text-espresso-muted underline-offset-4 transition-colors hover:text-destructive hover:underline disabled:opacity-50"
+                  >
+                    {clearing ? "Clearing…" : "Clear bag"}
+                  </button>
+                </div>
+
+                <ul className="divide-y divide-sand-border rounded-2xl border border-sand-border bg-sand-elevated/30 px-5 sm:px-6">
               {items.map((item) => {
                 const pending = pendingIds.has(item.id);
                 const stock = Number(item.variant.stock_quantity ?? 0);
@@ -357,12 +524,53 @@ export default function CartPage() {
                   </li>
                 );
               })}
-            </ul>
+                </ul>
+              </>
+            )}
           </section>
 
-          <aside className="rounded-2xl border border-sand-border bg-sand-elevated/40 p-5 sm:p-6 lg:sticky lg:top-24">
-            <h2 className="font-heading text-2xl text-espresso">Order summary</h2>
-            <dl className="mt-5 space-y-3 text-sm">
+          <aside className="overflow-hidden rounded-2xl border border-sand-border bg-sand-elevated/40 lg:sticky lg:top-24">
+            <div className="border-b border-sand-border px-5 py-4 sm:px-6">
+              <h2 className="font-heading text-xl text-espresso">Order summary</h2>
+              <p className="mt-1 text-xs text-espresso-muted">
+                {count} {count === 1 ? "item" : "items"} in your bag
+              </p>
+            </div>
+
+            {checkoutOpen && (
+              <div className="border-b border-sand-border px-5 py-4 sm:px-6">
+                <div className="space-y-3">
+                  {items.slice(0, 3).map((item) => (
+                    <div key={item.id} className="flex items-center gap-3">
+                      <div className="relative grid size-12 shrink-0 place-items-center rounded-lg border border-sand-border bg-sand-deep/70">
+                        <PackageCheck className="size-5 text-clay/80" aria-hidden="true" />
+                        <span className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-terracotta text-[0.58rem] font-semibold text-sand">
+                          {item.quantity}
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-1 text-xs font-medium text-espresso">
+                          {item.product.title}
+                        </p>
+                        <p className="mt-1 text-[0.65rem] text-espresso-muted">
+                          {describeCartItem(item)}
+                        </p>
+                      </div>
+                      <p className="text-xs font-medium text-espresso">
+                        {formatMoney(item.line_total_cents, item.variant.currency)}
+                      </p>
+                    </div>
+                  ))}
+                  {items.length > 3 && (
+                    <p className="text-[0.68rem] text-espresso-muted">
+                      + {items.length - 3} more {items.length - 3 === 1 ? "item" : "items"}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <dl className="space-y-3 px-5 py-5 text-sm sm:px-6">
               <div className="flex items-center justify-between text-espresso-muted">
                 <dt>Subtotal</dt>
                 <dd>{formatMoney(totals.subtotalCents, currency)}</dd>
@@ -387,97 +595,60 @@ export default function CartPage() {
               </div>
             </dl>
 
-            {!checkoutOpen ? (
-              <button
-                type="button"
-                onClick={handleContinueCheckout}
-                disabled={!account.loaded}
-                className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-full bg-terracotta text-sm font-medium text-sand transition-colors hover:bg-terracotta-deep disabled:cursor-wait disabled:opacity-60"
-              >
-                Continue to checkout
-              </button>
-            ) : (
-              <div className="mt-5 space-y-4 border-t border-sand-border pt-5">
-                {account.addresses.length > 0 && (
-                  <label className="block">
-                    <span className="mb-1.5 block text-[0.65rem] uppercase tracking-[0.16em] text-espresso-muted">
-                      Shipping address
-                    </span>
-                    <select
-                      value={shippingAddress?.id ?? ""}
-                      onChange={(event) =>
-                        setShippingAddressId(Number(event.target.value))
-                      }
-                      className="h-11 w-full rounded-lg border border-sand-border bg-sand px-3 text-sm text-espresso outline-none focus:border-terracotta"
-                    >
-                      {account.addresses.map((address) => (
-                        <option key={address.id} value={address.id}>
-                          {address.label || address.recipient_name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
+            <div className="border-t border-sand-border px-5 py-5 sm:px-6">
+              {checkoutError && (
+                <p
+                  role="alert"
+                  className="mb-4 rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                >
+                  {checkoutError}
+                </p>
+              )}
 
-                <fieldset>
-                  <legend className="mb-1.5 text-[0.65rem] uppercase tracking-[0.16em] text-espresso-muted">
-                    Payment
-                  </legend>
-                  <div className="space-y-2">
-                    {PAYMENT_PROVIDERS.map((option) => (
-                      <label
-                        key={option.id}
-                        className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-sand-border px-3 py-2.5"
-                      >
-                        <input
-                          type="radio"
-                          name="payment-provider"
-                          value={option.id}
-                          checked={provider === option.id}
-                          onChange={() => setProvider(option.id)}
-                          className="mt-0.5 accent-[#cd7748]"
-                        />
-                        <span>
-                          <span className="block text-xs font-medium text-espresso">
-                            {option.label}
-                          </span>
-                          <span className="mt-0.5 block text-[0.65rem] leading-relaxed text-espresso-muted">
-                            {option.description}
-                          </span>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-
-                {checkoutError && (
-                  <p
-                    role="alert"
-                    className="rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-                  >
-                    {checkoutError}
-                  </p>
-                )}
-
+              {!checkoutOpen ? (
                 <button
                   type="button"
-                  onClick={() => void handlePlaceOrder()}
-                  disabled={placing}
-                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-terracotta text-sm font-medium text-sand transition-colors hover:bg-terracotta-deep disabled:opacity-60"
+                  onClick={handleContinueCheckout}
+                  disabled={!account.loaded}
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-terracotta text-sm font-medium text-sand transition-colors hover:bg-terracotta-deep disabled:cursor-wait disabled:opacity-60"
                 >
-                  {placing && (
-                    <LoaderCircle
-                      className="size-4 animate-spin-slow"
-                      aria-hidden="true"
-                    />
-                  )}
-                  {placing ? "Placing order…" : "Place order"}
+                  Continue to checkout
+                  <ChevronRight className="size-4" aria-hidden="true" />
                 </button>
-              </div>
-            )}
-            <p className="mt-3 text-center text-[0.68rem] leading-relaxed text-espresso-muted">
-              Add or confirm a delivery address before placing your order.
-            </p>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handlePlaceOrder()}
+                    disabled={placing || (source === "live" && !shippingAddress)}
+                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-terracotta text-sm font-medium text-sand transition-colors hover:bg-terracotta-deep disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {placing ? (
+                      <LoaderCircle
+                        className="size-4 animate-spin-slow"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <LockKeyhole className="size-4" aria-hidden="true" />
+                    )}
+                    {placing ? "Placing order…" : "Place order"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutOpen(false)}
+                    disabled={placing}
+                    className="mt-3 inline-flex h-9 w-full items-center justify-center text-xs text-espresso-muted transition-colors hover:text-espresso disabled:opacity-50"
+                  >
+                    Return to bag
+                  </button>
+                </>
+              )}
+
+              <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[0.65rem] leading-relaxed text-espresso-muted">
+                <LockKeyhole className="size-3" aria-hidden="true" />
+                Secure simulated checkout
+              </p>
+            </div>
           </aside>
         </div>
       )}
