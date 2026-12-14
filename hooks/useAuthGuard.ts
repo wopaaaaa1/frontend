@@ -11,10 +11,7 @@ interface AuthGuardOptions {
 
 export function useAuthGuard({ requireAuth = true }: AuthGuardOptions = {}) {
   const router = useRouter();
-  const [isChecking] = useState(() => {
-    const userIsAuth = isAuthenticated();
-    return (requireAuth && userIsAuth) || (!requireAuth && !userIsAuth);
-  });
+  const [isChecking, setIsChecking] = useState(true);
 
   useEffect(() => {
     const userIsAuth = isAuthenticated();
@@ -23,6 +20,8 @@ export function useAuthGuard({ requireAuth = true }: AuthGuardOptions = {}) {
       router.replace(CONFIG.ROUTES.LOGIN);
     } else if (!requireAuth && userIsAuth) {
       router.replace(CONFIG.ROUTES.DASHBOARD);
+    } else {
+      setIsChecking(false);
     }
   }, [requireAuth, router]);
 

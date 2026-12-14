@@ -10,21 +10,7 @@ const VEIL_DURATION_MS = 1250;
  * intercepts pointer events, so the storefront stays usable behind it.
  */
 export function OpeningTransition() {
-  const [visible, setVisible] = useState(() => {
-    if (typeof window === "undefined") return false;
-    const reduced =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const compact =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
-    if (reduced || compact) return false;
-    try {
-      return window.sessionStorage.getItem(CONFIG.SESSION_KEYS.OPENING_SEEN) !== "1";
-    } catch {
-      return true;
-    }
-  });
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     const reduced =
@@ -60,6 +46,7 @@ export function OpeningTransition() {
       // Non-fatal.
     }
 
+    setVisible(true);
     const timer = window.setTimeout(() => setVisible(false), VEIL_DURATION_MS);
     return () => window.clearTimeout(timer);
   }, []);
